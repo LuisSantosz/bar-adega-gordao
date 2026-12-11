@@ -2,7 +2,7 @@
   'use strict';
   const { loja, produtos, categorias } = window.CATALOGO;
   const $ = (id) => document.getElementById(id);
-  const state = { category: 'todos', query: '', sort: 'default' };
+  const state = { category: 'todos', query: '',  };
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const normalize = (value) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -20,9 +20,6 @@
   function getVisibleProducts() {
     const query = normalize(state.query.trim());
     const result = validProducts.filter((p) => (state.category === 'todos' || p.categoria === state.category) && searchIndex.get(p).includes(query));
-    if (state.sort === 'price-asc') result.sort((a, b) => (a.preco ?? Infinity) - (b.preco ?? Infinity));
-    if (state.sort === 'price-desc') result.sort((a, b) => (b.preco ?? -Infinity) - (a.preco ?? -Infinity));
-    if (state.sort === 'name') result.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     return result;
   }
   function productCard(product) {
@@ -37,9 +34,12 @@
   function render() {
     clearTimeout(searchTimer);
     const visible = getVisibleProducts();
-    $('productGrid').innerHTML = visible.map(productCard).join('');
+    $('productGrid').innerHTML = categorias.map(category => {
+      const items = visible.filter(product => product.categoria === category.id);
+      return items.length ? '<h3 class="category-divider">' + escape(category.nome) + '</h3>' + items.map(productCard).join('') : '';
+    }).join('');
     $('emptyState').hidden = visible.length !== 0;
-    $('resultCount').innerHTML = `<strong>${visible.length}</strong> ${visible.length === 1 ? 'produto encontrado' : 'produtos encontrados'}${loja.demonstracao ? ' · demonstração' : ''}`;
+
     document.querySelectorAll('[data-category]').forEach((button) => {
       const active = button.dataset.category === state.category;
       button.classList.toggle('active', active);
@@ -62,10 +62,10 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(render, 120);
   });
-  $('productSort').addEventListener('change', (event) => { state.sort = event.target.value; render(); });
+
   $('resetFilters').addEventListener('click', () => {
-    state.category = 'todos'; state.query = ''; state.sort = 'default';
-    $('productSearch').value = ''; $('productSort').value = 'default';
+    state.category = 'todos'; state.query = ''; 
+    $('productSearch').value = ''; 
     render(); $('productSearch').focus();
   });
 

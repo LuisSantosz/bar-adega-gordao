@@ -13,12 +13,12 @@
   <link rel="stylesheet" href="logo-neon.css?v=1">
   <script defer src="vendor/bootstrap.bundle.min.js"></script>
   <script defer src="catalogo.js?v=cores-8"></script>
-  <script defer src="app.js?v=cores-8"></script>
+  <script defer src="app.js?v=categorias-10"></script>
 <style>#intro{border:0;color:white;width:100%;position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:48px;background:radial-gradient(ellipse at 50% 45%,#332a1c 0,#171613 38%,#090909 75%);overflow:hidden}
 .seal{width:min(68vw,46vh,355px);aspect-ratio:1;position:relative;isolation:isolate}.seal img{width:100%;height:100%;border-radius:50%;object-fit:cover}.seal:before,.seal:after{content:"";position:absolute;inset:-7%;border-radius:47% 53% 40% 60%;background:conic-gradient(transparent 6%,#aaa8a0aa,transparent 34%,#ccb07977,transparent 62%,#c6c3bb99,transparent 90%);filter:blur(13px);z-index:-1;animation:swirl 12s linear infinite}.seal:after{inset:-12%;opacity:.57;animation:swirl 18s linear infinite reverse}@keyframes swirl{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.seal:before,.seal:after{animation:none!important}}
 .touch{font-size:15px;letter-spacing:.17em;text-transform:uppercase;font-weight:700}.touch:before{content:"";display:block;width:32px;height:2px;margin:0 auto 16px;background:#d6ad55}
 
-#dg-welcome{padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#090909}#dg-welcome::backdrop{background:#090909}#intro{height:100%;cursor:pointer;transition:opacity .28s ease}#intro.leaving{opacity:0}html:has(#dg-welcome[open]){overflow:hidden}.logo-stage .gold-sign-image{border-radius:50%;aspect-ratio:1;object-fit:contain}@media(prefers-reduced-motion:reduce){#intro{transition:none}}</style><style>#productGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;overflow-y:auto;overflow-x:hidden;align-content:start;scrollbar-color:#847447 #17191b}#productGrid>.product-grid-col{width:100%;padding:0;margin:0}#productGrid .product-card{display:grid;grid-template-columns:clamp(64px,18vw,104px) minmax(0,1fr);height:auto;transform:none}#productGrid .product-art{height:100%;min-height:72px;border:0}#productGrid .product-image{position:absolute;inset:4%;width:92%;height:92%;object-fit:contain}#productGrid .product-badge,#productGrid .price-unit{display:none}#productGrid .product-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-content:center;padding:9px 12px}#productGrid .product-type{grid-column:1;margin:0;line-height:1.3}#productGrid h3{grid-column:1;margin:0;font-size:1rem;line-height:1.2}#productGrid .price-line{grid-column:2;grid-row:1/3;align-self:center;margin:0}#productGrid .price{font-size:1.2rem}#productGrid .product-more{grid-column:1/-1;justify-self:start;margin:0;padding:3px 0;border:0;width:auto} .catalog-shortcuts{display:flex;gap:18px;margin:9px 0 12px;font-size:.9rem}.catalog-shortcuts a{color:inherit;text-underline-offset:3px}</style></head>
+#dg-welcome{padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#090909}#dg-welcome::backdrop{background:#090909}#intro{height:100%;cursor:pointer;transition:opacity .28s ease}#intro.leaving{opacity:0}html:has(#dg-welcome[open]){overflow:hidden}.logo-stage .gold-sign-image{border-radius:50%;aspect-ratio:1;object-fit:contain}@media(prefers-reduced-motion:reduce){#intro{transition:none}}</style><style>#productGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;overflow-y:auto;overflow-x:hidden;align-content:start;scrollbar-color:#847447 #17191b}#productGrid>.product-grid-col{width:100%;padding:0;margin:0}#productGrid .product-card{display:grid;grid-template-columns:clamp(64px,18vw,104px) minmax(0,1fr);height:auto;transform:none}#productGrid .product-art{height:100%;min-height:72px;border:0}#productGrid .product-image{position:absolute;inset:4%;width:92%;height:92%;object-fit:contain}#productGrid .product-badge,#productGrid .price-unit{display:none}#productGrid .product-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-content:center;padding:9px 12px}#productGrid .product-type{grid-column:1;margin:0;line-height:1.3}#productGrid h3{grid-column:1;margin:0;font-size:1rem;line-height:1.2}#productGrid .price-line{grid-column:2;grid-row:1/3;align-self:center;margin:0}#productGrid .price{font-size:1.2rem}#productGrid .product-more{grid-column:1/-1;justify-self:start;margin:0;padding:3px 0;border:0;width:auto} #productGrid .category-divider{margin:0;padding:12px 4px 6px;color:#f5cb78;border-bottom:1px solid #51442e;font-size:1.15rem}</style></head>
 <body><dialog id="dg-welcome" aria-label="Entrada do catálogo"><button id="intro" type="button" aria-label="Toque na tela para abrir o catálogo"><span class="seal"><img src="assets/emblema-dg.svg" alt="Bar &amp; Adega DG"></span><span class="touch">Toque na tela</span></button></dialog>
 <script>
 {
@@ -73,23 +73,25 @@
  <div class="container">
   <div class="section-heading"><h2 id="catalogTitle">Produtos</h2></div>
   <div class="catalog-toolbar"><div class="category-list" id="categoryList" role="group" aria-label="Filtrar produtos por categoria"></div><div class="search-wrap"><label class="visually-hidden" for="productSearch">Buscar produto</label><svg class="icon"><use href="#i-search"/></svg><input class="form-control" id="productSearch" type="search" placeholder="Buscar produto" autocomplete="off"></div></div>
-  <div class="catalog-meta"><p id="resultCount" role="status" aria-live="polite"></p><div class="sort-wrap"><label for="productSort">Ordenar:</label><select id="productSort" class="form-select"><option value="default">Padrão</option><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="name">Nome: A–Z</option></select></div></div>
-  <nav class="catalog-shortcuts" aria-label="Informações da adega"><a href="#pagamentos">Formas de pagamento</a><a href="#visite">Endereço</a></nav>
   <div class="row g-4" id="productGrid" tabindex="0" role="region" aria-label="Lista de produtos com rolagem"></div>
   <script>
   {
     const grid = document.getElementById('productGrid');
-    function fitFiveProducts() {
-      const fifth = grid.children[4];
-      grid.style.maxHeight = grid.children.length > 5
-        ? Math.ceil(fifth.getBoundingClientRect().bottom - grid.firstElementChild.getBoundingClientRect().top) + 'px'
+    function fitTenProducts() {
+      const products = grid.querySelectorAll(".product-grid-col");
+      const tenth = products[9];
+      grid.style.maxHeight = products.length > 10
+        ? Math.ceil(tenth.getBoundingClientRect().bottom - grid.firstElementChild.getBoundingClientRect().top) + 'px'
         : '';
     }
-    const sizes = new ResizeObserver(fitFiveProducts);
+    const sizes = new ResizeObserver(fitTenProducts);
     function resetList() {
       sizes.disconnect();
-      Array.from(grid.children).slice(0, 5).forEach(card => sizes.observe(card));
-      fitFiveProducts();
+      for (const child of grid.children) {
+        sizes.observe(child);
+        if (child === grid.querySelectorAll(".product-grid-col")[9]) break;
+      }
+      fitTenProducts();
       grid.scrollTop = 0;
     }
     new MutationObserver(resetList).observe(grid, {childList:true});

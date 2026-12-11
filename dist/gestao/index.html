@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Gestão do catálogo · DG</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111210;color:#f5f1e8;font:16px/1.45 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:32px 18px 70px}header,.bar,.item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #49463d;margin-bottom:20px}h1{font-size:clamp(25px,5vw,42px)}a{color:#ebcd89}label{display:grid;gap:5px;margin-bottom:12px}input,button,select,textarea{font:inherit;border:1px solid #57574e;border-radius:9px;padding:10px;background:#262722;color:inherit}button{cursor:pointer}button.primary{background:#edce85;color:#19180e;font-weight:650}button:disabled{opacity:.55}section,dialog{background:#1c1d19;border:1px solid #41423a;border-radius:16px;padding:18px}dialog{color:inherit;width:min(480px,94vw);max-height:90dvh}dialog::backdrop{background:#000b}.item{border-top:1px solid #383932;padding:12px 0}.item small{display:block;color:#c5c3b8}.bar{margin-bottom:14px}#status{min-height:1.5em;color:#ecd391}img{width:80px;height:80px;object-fit:contain}button:focus-visible,a:focus-visible{outline:2px solid gold}
+</style><main><header><h1>Gestão do catálogo</h1><a href="../">Ver catálogo</a></header><p id="status" role="status"></p><section id="login"><form id="connect"><label>Token de acesso do GitHub<input id="token" type="password" autocomplete="off" required></label><p>Use um token restrito ao repositório bar-adega-gordao, com leitura e gravação em Contents. O acesso fica apenas nesta aba.</p><button class="primary">Conectar</button></form></section>
+<section id="panel" hidden><div class="bar"><button id="add" class="primary">Adicionar produto</button><button id="refresh">Atualizar lista</button><button id="logout">Sair</button></div><label>Pesquisar produtos<input id="search" type="search"></label><div id="items"></div></section>
+<dialog id="edit"><form id="form"><h2 id="title"></h2><label>Nome<input id="name" required maxlength="140"></label><label>Categoria<select id="category"></select></label><label>Tipo<input id="kind" maxlength="100"></label><label>Volume ou medida<input id="volume" maxlength="100"></label><label>Preço em reais (vazio para consultar)<input id="price" type="number" step=".01" min="0"></label><label>Descrição<textarea id="desc" maxlength="1200"></textarea></label><img id="preview" alt="Foto do produto"><label>Adicionar ou trocar imagem<input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Status<select id="active"><option value="on">Ativo</option><option value="off">Inativo</option></select></label><p id="error" role="alert"></p><div class="bar"><button class="primary">Salvar no catálogo</button><button type="button" id="cancel">Cancelar</button><button type="button" id="remove">Excluir produto</button></div></form></dialog></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const root='https://api.github.com/repos/LuisSantosz/bar-adega-gordao/contents/dist/';
+let key='',data=null,revision='',editing=null,busy=false;
+const all=()=>[...data.produtos,...(data.inativos||[])];
+const encode=s=>btoa(Array.from(new TextEncoder().encode(s),b=>String.fromCharCode(b)).join(''));
+const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
+async function api(path,body){
+ const res=await fetch(root+path+(body?'':'?ref=main'),{method:body?'PUT':'GET',cache:'no-store',headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify({...body,branch:'main'}):undefined});
+ if(!res.ok)throw Error(res.status===409||res.status===422?'Conflito ao salvar. Cancele e atualize a lista antes de editar novamente.':res.status===401||res.status===403?'Acesso recusado. Confira o token e a permissão de escrita.':'Falha no GitHub ('+res.status+'). Atualize a lista para conferir o estado.');
+ return res.json();
+}
+async function read(){
+ const file=await api('catalogo.js');
+ const source=decode(file.content),start=source.indexOf('window.CATALOGO = ');
+ if(start<0)throw Error('Formato do catálogo desconhecido.');
+ data=JSON.parse(source.slice(start+18).trim().replace(/;$/,''));revision=file.sha;render();
+}
+function render(){
+ const q=el('search').value.toLocaleLowerCase('pt-BR');el('items').replaceChildren();
+ for(const p of all().filter(p=>p.nome.toLocaleLowerCase('pt-BR').includes(q))){
+ const row=document.createElement('div');row.className='item';const label=document.createElement('div');label.textContent=p.nome;
+ const sub=document.createElement('small');sub.textContent=[data.categorias.find(c=>c.id===p.categoria)?.nome,p.volume,p.preco==null?'Consultar':p.preco.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),data.produtos.includes(p)?'Ativo':'Inativo'].filter(Boolean).join(' · ');label.append(sub);
+ const btn=document.createElement('button');btn.textContent='Editar';btn.onclick=()=>openEditor(p);row.append(label,btn);el('items').append(row)}
+ if(!el('items').childElementCount)el('items').textContent='Nenhum produto encontrado.';
+}
+el('connect').onsubmit=async e=>{e.preventDefault();key=el('token').value.trim();try{await read();el('token').value='';el('login').hidden=true;el('panel').hidden=false;el('status').textContent='Catálogo carregado.'}catch(err){key='';el('status').textContent=err.message}};
+el('refresh').onclick=async()=>{try{await read();el('status').textContent='Lista atualizada.'}catch(err){el('status').textContent=err.message}};
+el('search').oninput=render;el('logout').onclick=()=>location.reload();
+function openEditor(p){
+ editing=p;el('form').reset();el('category').replaceChildren(...data.categorias.filter(c=>c.id!=='todos').map(c=>new Option(c.nome,c.id)));
+ el('title').textContent=p?'Editar produto':'Adicionar produto';el('name').value=p?.nome||'';el('kind').value=p?.tipo||'';el('volume').value=p?.volume||'';el('price').value=p?.preco??'';el('desc').value=p?.descricao||'';if(p)el('category').value=p.categoria;
+ el('active').value=p&&!data.produtos.includes(p)?'off':'on';el('remove').hidden=!p;el('preview').src='../'+(p?.imagem||'assets/favicon.svg');el('error').textContent='';el('edit').showModal();
+}
+el('add').onclick=()=>openEditor(null);el('cancel').onclick=()=>el('edit').close();el('edit').oncancel=e=>{if(busy)e.preventDefault()};
+let previewURL='';el('file').onchange=()=>{if(previewURL)URL.revokeObjectURL(previewURL);const f=el('file').files[0];if(f){previewURL=URL.createObjectURL(f);el('preview').src=previewURL}};
+async function upload(file){
+ if(file.size>20*1024*1024)throw Error('Escolha uma imagem de até 20 MB.');
+ const bitmap=await createImageBitmap(file);const scale=Math.min(1,1000/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+ const url=canvas.toDataURL('image/webp',.85),path='assets/produtos/'+crypto.randomUUID()+(url.startsWith('data:image/webp')?'.webp':'.png');await api(path,{message:'Adicionar imagem de produto',content:url.split(',')[1]});return path;
+}
+async function save(remove){
+ if(busy)return;if(remove&&!confirm('Excluir '+editing.nome+' do catálogo?'))return;
+ busy=true;const controls=Array.from(el('form').elements);controls.forEach(c=>c.disabled=true);el('error').textContent='Salvando…';
+ try{
+ const next=structuredClone(data);next.inativos||=[];const id=editing?.id||crypto.randomUUID();
+ let product;
+ if(!remove){
+ const nome=el('name').value.trim();if(!nome)throw Error('Informe o nome do produto.');
+ const file=el('file').files[0];product={...editing,id,nome,categoria:el('category').value,tipo:el('kind').value.trim(),volume:el('volume').value.trim(),preco:el('price').value===''?null:Number(el('price').value),descricao:el('desc').value.trim(),imagem:file?await upload(file):editing?.imagem||'assets/favicon.svg'};
+ }
+ for(const collection of ['produtos','inativos']){
+ const list=next[collection],idx=list.findIndex(p=>p.id===id),target=el('active').value==='on'?'produtos':'inativos';
+ if(idx>=0){if(!remove&&collection===target)list[idx]=product;else list.splice(idx,1)}else if(!remove&&collection===target)list.push(product);
+ }
+ const saved=await api('catalogo.js',{sha:revision,message:remove?'Excluir produto do catálogo':'Atualizar produto do catálogo',content:encode('window.CATALOGO = '+JSON.stringify(next,null,2)+';\n')});
+ revision=saved.content.sha;data=next;render();el('edit').close();el('status').textContent='Alteração salva. O GitHub Pages publicará a atualização.';
+ }catch(err){el('error').textContent=err.message}finally{busy=false;controls.forEach(c=>c.disabled=false)}
+}
+el('form').onsubmit=e=>{e.preventDefault();save(false)};el('remove').onclick=()=>save(true);
+</script></html>

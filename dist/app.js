@@ -6,7 +6,7 @@
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const normalize = (value) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${escape(name)}"/></svg>`;
   const safeImage = value => dgImage(value);
   const colors = new Set(['lime', 'pink', 'yellow', 'blue', 'purple', 'orange']);
   const colorClass = (color) => colors.has(color) ? color : 'blue';

@@ -1,13 +1,13 @@
-(() => {
+(async () => {
   'use strict';
-  const { loja, produtos, categorias } = window.CATALOGO;
+  const { loja, produtos, categorias } = await loadDgCatalog();
   const $ = (id) => document.getElementById(id);
   const state = { category: 'todos', query: '',  };
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const normalize = (value) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const safeImage = (value) => /^(assets\/[a-zA-Z0-9_./-]+)$/.test(value) && !value.includes('..') ? value : 'assets/favicon.svg';
+  const safeImage = value => dgImage(value);
   const colors = new Set(['lime', 'pink', 'yellow', 'blue', 'purple', 'orange']);
   const colorClass = (color) => colors.has(color) ? color : 'blue';
   const safeHex = (value) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : '';

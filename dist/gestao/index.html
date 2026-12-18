@@ -1,1 +1,138 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Gestão em pausa · Bar &amp; Adega DG</title><style>body{margin:0;min-height:100svh;display:grid;place-items:center;background:#121310;color:#f5f1e8;font:1rem/1.5 system-ui}main{padding:24px}h1{font-size:1.6rem}a{color:#ebcd89}</style></head><body><main><h1>Painel temporariamente indisponível</h1><a href="../">Abrir o catálogo da adega</a></main></body></html>
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JLXWp4h9qySoozalao18WqRyM4bokR3MFdyGyKmj5zw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xnrzsboglxkdtnkcppss.supabase.co; font-src 'self' data:; connect-src 'self' https://xnrzsboglxkdtnkcppss.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="author" content="WDL Estúdio Digital"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Gestão do catálogo · DG</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#111210;color:#f5f1e8;font:16px/1.45 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:32px 18px 70px}header,.bar,.item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #49463d;margin-bottom:20px}h1{font-size:clamp(25px,5vw,42px)}a{color:#ebcd89}label{display:grid;gap:5px;margin-bottom:12px}input,button,select,textarea{font:inherit;border:1px solid #57574e;border-radius:9px;padding:10px;background:#262722;color:inherit}button{cursor:pointer}button.primary{background:#edce85;color:#19180e;font-weight:650}button:disabled{opacity:.55}section,dialog{background:#1c1d19;border:1px solid #41423a;border-radius:16px;padding:18px}dialog{color:inherit;width:min(480px,94vw);max-height:90dvh}dialog::backdrop{background:#000b}.item{border-top:1px solid #383932;padding:12px 0}.item small{display:block;color:#c5c3b8}.bar{margin-bottom:14px}#status{min-height:1.5em;color:#ecd391}img{width:80px;height:80px;object-fit:contain}button:focus-visible,a:focus-visible{outline:2px solid gold}
+</style><main><header><h1>Gestão do catálogo</h1><a href="../">Ver catálogo</a></header><p id="status" role="status"></p>
+<section id="gate"><form id="signin"><h2>Entrar no painel</h2><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Senha<input id="password" type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button></form><button id="recover" type="button">Recuperar senha</button><details id="links"><summary>Validar convite ou recuperação</summary><form id="accept"><p>Copie o endereço do botão do e-mail mais recente e cole abaixo para definir sua senha.</p><label>Link recebido por e-mail<input id="inviteLink" type="url" required autocomplete="off"></label><button>Validar link</button></form></details></section><section id="setup" hidden><form id="setpass"><label>Defina sua senha<input id="newpass" type="password" minlength="10" autocomplete="new-password" required></label><button>Salvar senha</button></form></section><section id="panel" hidden><div class="bar"><button id="add" class="primary">Adicionar produto</button><button id="categories" disabled>Categorias</button><button id="refresh">Atualizar lista</button><button id="logout" hidden>Sair</button></div><label>Pesquisar produtos<input id="search" type="search"></label><div id="items"></div></section>
+<dialog id="edit"><form id="form"><h2 id="title"></h2><label>Nome<input id="name" required maxlength="140"></label><label>Categoria<select id="category"></select></label><label>Tipo<input id="kind" maxlength="100"></label><label>Volume ou medida<input id="volume" maxlength="100"></label><label>Preço em reais (vazio para consultar)<input id="price" type="number" step=".01" min="0"></label><label>Descrição<textarea id="desc" maxlength="1200"></textarea></label><img id="preview" alt="Foto do produto"><label>Adicionar ou trocar imagem<input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label><label><span><input type="checkbox" id="clearPhoto"> Remover foto atual</span></label><label>Status<select id="active"><option value="on">Ativo</option><option value="off">Inativo</option></select></label><p id="error" role="alert"></p><div class="bar"><button class="primary">Salvar no catálogo</button><button type="button" id="cancel">Cancelar</button><button type="button" id="remove">Excluir produto</button></div></form></dialog><dialog id="groups"><form id="groupForm"><h2>Categorias de produtos</h2><label>Categoria<select id="groupList"></select></label><label>Nome da categoria<input id="groupName" maxlength="80"></label><label id="moveLabel" hidden>Ao excluir, mover os produtos para<select id="moveTo"></select></label><p id="groupError" role="status"></p><div class="bar"><button class="primary">Salvar categoria</button><button type="button" id="deleteGroup">Excluir categoria</button><button type="button" id="closeGroup">Fechar</button></div></form></dialog></main>
+<script src="../dg-data.js"></script><script>
+'use strict';
+const el=id=>document.getElementById(id);
+let session=null,data=null,revision=0,editing=null,busy=false;
+const all=()=>[...data.produtos,...(data.inativos||[])];
+async function request(path,options={},access=session?.access_token){
+ const response=await fetch(DG_URL+path,{...options,headers:{apikey:DG_PUBLIC_KEY,...(access?{Authorization:'Bearer '+access}:{}),'Content-Type':'application/json',...options.headers}});
+ if(!response.ok)throw Error(response.status===401||response.status===403?'Acesso recusado ou sessão expirada. Entre novamente.':'Operação não concluída. Confira os dados e tente novamente.');
+ return response.status===204?null:response.json();
+}
+async function read(){
+ const rows=await request('/rest/v1/dg_catalog?id=eq.1&select=data,revision');
+ if(!rows.length)throw Error('Esta conta não tem acesso à gestão.');
+ data=rows[0].data;revision=rows[0].revision;render();
+}
+async function enter(){
+ await read();el('gate').hidden=true;el('setup').hidden=true;el('panel').hidden=false;
+ el('logout').hidden=false;el('add').disabled=false;el('categories').disabled=false;el('status').textContent='';
+}
+async function persist(next){
+ const rows=await request('/rest/v1/dg_catalog?id=eq.1&revision=eq.'+revision,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:next,revision:revision+1})});
+ if(!rows.length)throw Error('A lista mudou. Feche a edição e atualize antes de salvar.');
+ revision=rows[0].revision;data=next;
+}
+function action(form,handler){el(form).onsubmit=async e=>{e.preventDefault();try{await handler()}catch(error){el('status').textContent=error.message}}}
+action('signin',async()=>{session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:el('email').value.trim(),password:el('password').value})},null);el('password').value='';await enter()});
+function setupPassword(){el('gate').hidden=true;el('setup').hidden=false;el('newpass').focus()}
+el('recover').onclick=async()=>{
+ const email=el('email');if(!email.reportValidity())return;
+ try{await request('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:JSON.stringify({email:email.value.trim()})},null);
+ el('links').open=true;el('status').textContent='Confira o e-mail de recuperação e copie o link para o campo abaixo.'}catch(error){el('status').textContent=error.message}
+};
+action('accept',async()=>{
+ const link=new URL(el('inviteLink').value);
+ if(link.origin!==DG_URL||!['invite','recovery'].includes(link.searchParams.get('type'))||!link.searchParams.get('token'))throw Error('Use o link do convite da adega.');
+ try{session=await request('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:link.searchParams.get('type'),token_hash:link.searchParams.get('token')})},null)}catch{throw Error('Link inválido, expirado ou já utilizado. Entre com sua senha ou solicite a recuperação.')}el('inviteLink').value='';setupPassword();
+});
+const fragment=new URLSearchParams(location.hash.slice(1));
+if(fragment.has('access_token')){
+ session={access_token:fragment.get('access_token'),refresh_token:fragment.get('refresh_token')};
+ history.replaceState(null,'',location.pathname);setupPassword()
+}
+action('setpass',async()=>{await request('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:el('newpass').value})});el('newpass').value='';await enter()});
+function render(){
+ const q=el('search').value.toLocaleLowerCase('pt-BR');el('items').replaceChildren();
+ for(const p of all().filter(p=>p.nome.toLocaleLowerCase('pt-BR').includes(q))){
+ const row=document.createElement('div');row.className='item';const label=document.createElement('div');label.textContent=p.nome;
+ const sub=document.createElement('small');sub.textContent=[data.categorias.find(c=>c.id===p.categoria)?.nome,p.volume,p.preco==null?'Consultar':p.preco.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),data.produtos.includes(p)?'Ativo':'Inativo'].filter(Boolean).join(' · ');label.append(sub);
+ const btn=document.createElement('button');btn.textContent='Editar';btn.onclick=()=>openEditor(p);row.append(label,btn);el('items').append(row)}
+ if(!el('items').childElementCount)el('items').textContent='Nenhum produto encontrado.';
+}
+async function start(){
+ el('add').disabled=true;
+ try{await read();el('status').textContent='';el('add').disabled=false;el('categories').disabled=false}catch(err){el('status').textContent='Não foi possível carregar os produtos. Use Atualizar lista para tentar novamente.'}
+}
+el('refresh').onclick=start;
+el('search').oninput=()=>{if(data)render()};el('logout').onclick=async()=>{try{await request('/auth/v1/logout',{method:'POST'})}finally{location.reload()}};
+function openEditor(p){
+ editing=p;el('form').reset();el('category').replaceChildren(...data.categorias.filter(c=>c.id!=='todos').map(c=>new Option(c.nome,c.id)));
+ el('title').textContent=p?'Editar produto':'Adicionar produto';el('name').value=p?.nome||'';el('kind').value=p?.tipo||'';el('volume').value=p?.volume||'';el('price').value=p?.preco??'';el('desc').value=p?.descricao||'';if(p)el('category').value=p.categoria;
+ el('active').value=p&&!data.produtos.includes(p)?'off':'on';el('remove').hidden=!p;el('preview').src=dgImage(p?.imagem,'../');el('error').textContent='';el('edit').showModal();
+}
+el('add').onclick=()=>openEditor(null);el('cancel').onclick=()=>el('edit').close();el('edit').oncancel=e=>{if(busy)e.preventDefault()};
+let previewURL='';el('file').onchange=()=>{if(previewURL)URL.revokeObjectURL(previewURL);const f=el('file').files[0];if(f){previewURL=URL.createObjectURL(f);el('preview').src=previewURL}};
+async function upload(file){
+ if(file.size>20*1024*1024)throw Error('Escolha uma imagem de até 20 MB.');
+ const bitmap=await createImageBitmap(file);const scale=Math.min(1,1000/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.85));if(!blob)throw Error('Imagem inválida.');const name=crypto.randomUUID()+(blob.type==='image/webp'?'.webp':'.png');await request('/storage/v1/object/produtos/'+name,{method:'POST',headers:{'Content-Type':blob.type},body:blob});return 'storage/'+name;
+}
+async function save(remove){
+ if(busy)return;
+ if(remove&&!confirm('Excluir '+editing.nome+' do catálogo?'))return;
+ busy=true;const controls=Array.from(el('form').elements);controls.forEach(c=>c.disabled=true);el('error').textContent='Salvando…';
+ try{
+ const next=structuredClone(data);next.inativos||=[];const id=editing?.id||crypto.randomUUID();
+ let product;
+ if(!remove){
+ const nome=el('name').value.trim();if(!nome)throw Error('Informe o nome do produto.');
+ const file=el('file').files[0];product={...editing,id,nome,categoria:el('category').value,tipo:el('kind').value.trim(),volume:el('volume').value.trim(),preco:el('price').value===''?null:Number(el('price').value),descricao:el('desc').value.trim(),imagem:file?await upload(file):el('clearPhoto').checked?'assets/favicon.svg':editing?.imagem||'assets/favicon.svg'};
+ }
+ for(const collection of ['produtos','inativos']){
+ const list=next[collection],idx=list.findIndex(p=>p.id===id),target=el('active').value==='on'?'produtos':'inativos';
+ if(idx>=0){if(!remove&&collection===target)list[idx]=product;else list.splice(idx,1)}else if(!remove&&collection===target)list.push(product);
+ }
+ await persist(next);render();el('edit').close();el('status').textContent='Alteração salva. Catálogo atualizado.';
+ }catch(err){el('error').textContent=err.message}finally{busy=false;controls.forEach(c=>c.disabled=false)}
+}
+el('form').onsubmit=e=>{e.preventDefault();save(false)};el('remove').onclick=()=>save(true);
+function categoryFields(){
+ const selected=el('groupList').value;
+ const current=data.categorias.find(c=>c.id===selected);
+ el('groupName').value=current?.nome||'';
+ el('deleteGroup').hidden=!current;
+ const used=current&&all().some(p=>p.categoria===selected);
+ el('moveLabel').hidden=!used;
+ el('moveTo').replaceChildren(new Option('Selecione o destino',''),...data.categorias.filter(c=>c.id!=='todos'&&c.id!==selected).map(c=>new Option(c.nome,c.id)));
+ el('groupError').textContent='';
+}
+el('categories').onclick=()=>{
+ el('groupList').replaceChildren(new Option('Criar nova categoria',''),...data.categorias.filter(c=>c.id!=='todos').map(c=>new Option(c.nome,c.id)));
+ categoryFields();el('groups').showModal();
+};
+el('groupList').onchange=categoryFields;
+el('closeGroup').onclick=()=>el('groups').close();
+el('groups').oncancel=e=>{if(busy)e.preventDefault()};
+async function changeCategory(remove){
+ if(busy)return;
+ const id=el('groupList').value,name=el('groupName').value.trim(),destination=el('moveTo').value;
+ const next=structuredClone(data),current=next.categorias.find(c=>c.id===id);
+ const message=el('groupError');
+ if(remove){
+  if(!current||id==='todos')return;
+  const affected=[...next.produtos,...(next.inativos||[])].filter(p=>p.categoria===id);
+  if(affected.length&&!destination){message.textContent='Selecione outra categoria para os produtos antes de excluir.';return}
+  for(const p of affected)p.categoria=destination;
+  next.categorias=next.categorias.filter(c=>c.id!==id);
+ }else{
+  if(!name){message.textContent='Informe um nome.';return}
+  if(next.categorias.some(c=>c.id!==id&&c.nome.localeCompare(name,'pt-BR',{sensitivity:'base'})===0)){message.textContent='Já existe uma categoria com esse nome.';return}
+  if(current)current.nome=name;else next.categorias.push({id:crypto.randomUUID(),nome:name,icone:'grid'});
+ }
+ if(remove&&!confirm('Excluir a categoria '+current.nome+'?'))return;
+ busy=true;const controls=Array.from(el('groupForm').elements);controls.forEach(c=>c.disabled=true);
+ try{
+  await persist(next);render();el('groups').close();el('status').textContent='Categorias atualizadas.';
+ }catch(err){message.textContent=err.message}
+ finally{busy=false;controls.forEach(c=>c.disabled=false)}
+}
+el('groupForm').onsubmit=e=>{e.preventDefault();changeCategory(false)};
+el('deleteGroup').onclick=()=>changeCategory(true);
+</script></html>
